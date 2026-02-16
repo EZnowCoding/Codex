@@ -7,7 +7,10 @@ const pauseBtn = document.getElementById('pause-btn');
 const restartBtn = document.getElementById('restart-btn');
 const controlButtons = document.querySelectorAll('[data-dir]');
 
-const TICK_MS = 120;
+const BASE_TICK_MS = 120;
+const MIN_TICK_MS = 60;
+const SPEED_STEP_MS = 10;
+const SCORE_PER_STEP = 5;
 let state = createInitialState();
 let timerId = null;
 
@@ -17,20 +20,28 @@ function restart() {
   render();
 }
 
+function getTickMs(score) {
+  const steps = Math.floor(score / SCORE_PER_STEP);
+  return Math.max(MIN_TICK_MS, BASE_TICK_MS - steps * SPEED_STEP_MS);
+}
+
 function startLoop() {
   stopLoop();
-  timerId = setInterval(() => {
+  const runTick = () => {
     state = step(state);
     render();
-    if (state.gameOver) {
-      stopLoop();
+    if (state.gameOver || state.paused) {
+      timerId = null;
+      return;
     }
-  }, TICK_MS);
+    timerId = setTimeout(runTick, getTickMs(state.score));
+  };
+  timerId = setTimeout(runTick, getTickMs(state.score));
 }
 
 function stopLoop() {
   if (timerId) {
-    clearInterval(timerId);
+    clearTimeout(timerId);
     timerId = null;
   }
 }
