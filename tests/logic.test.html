@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Snake Logic Tests</title>
+    <style>
+      body { font-family: system-ui, sans-serif; padding: 16px; }
+      .pass { color: #1f7a35; }
+      .fail { color: #b02222; }
+    </style>
+  </head>
+  <body>
+    <h1>Snake Logic Tests</h1>
+    <ul id="results"></ul>
+
+    <script type="module">
+      import { createInitialState, setDirection, spawnFood, step } from '../src/game.js';
+
+      const results = document.getElementById('results');
+
+      function test(name, fn) {
+        const li = document.createElement('li');
+        try {
+          fn();
+          li.textContent = `PASS: ${name}`;
+          li.className = 'pass';
+        } catch (error) {
+          li.textContent = `FAIL: ${name} -> ${error.message}`;
+          li.className = 'fail';
+        }
+        results.appendChild(li);
+      }
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+
+      test('snake moves right by default', () => {
+        const s0 = createInitialState(10, 10, () => 0.3);
+        const s1 = step(s0, () => 0.3);
+        assert(s1.snake[0].x === s0.snake[0].x + 1, 'head x should increase');
+        assert(s1.snake[0].y === s0.snake[0].y, 'head y should stay');
+      });
+
+      test('cannot reverse direction directly', () => {
+        const s0 = createInitialState(10, 10, () => 0.3);
+        const s1 = setDirection(s0, 'left');
+        assert(s1.pendingDirection === 'right', 'reverse should be ignored');
+      });
+
+      test('eating food grows snake and increases score', () => {
+        let s0 = createInitialState(10, 10, () => 0);
+        const head = s0.snake[0];
+        s0 = { ...s0, food: { x: head.x + 1, y: head.y } };
+        const s1 = step(s0, () => 0);
+
+        assert(s1.score === 1, 'score should increase');
+        assert(s1.snake.length === s0.snake.length + 1, 'snake should grow');
+      });
+
+      test('wall collision ends game', () => {
+        let s = createInitialState(4, 4, () => 0);
+        s = { ...s, snake: [{ x: 3, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 0 }] };
+        const s1 = step(s, () => 0);
+        assert(s1.gameOver === true, 'game should be over');
+      });
+
+      test('moving into previous tail cell is allowed when not eating', () => {
+        const s0 = {
+          width: 4,
+          height: 4,
+          snake: [
+            { x: 1, y: 1 },
+            { x: 1, y: 2 },
+            { x: 2, y: 2 },
+            { x: 2, y: 1 },
+          ],
+          direction: 'up',
+          pendingDirection: 'right',
+          food: { x: 0, y: 0 },
+          score: 0,
+          gameOver: false,
+          paused: false,
+        };
+
+        const s1 = step(s0, () => 0);
+        assert(s1.gameOver === false, 'should not collide with moving tail');
+      });
+
+      test('food never spawns on snake', () => {
+        const snake = [{ x: 0, y: 0 }, { x: 1, y: 0 }];
+        const food = spawnFood(snake, 3, 1, () => 0);
+        assert(!(food.x === 0 && food.y === 0), 'food on head');
+        assert(!(food.x === 1 && food.y === 0), 'food on body');
+      });
+    </script>
+  </body>
+</html>
